@@ -31,7 +31,7 @@ jobs:
 
             # The tools in mise.toml, at the versions used locally
             - name: Set up tools
-              uses: jdx/mise-action@v5
+              uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5
 
             - name: Run Linter
               run: make lint
@@ -70,7 +70,7 @@ jobs:
 
             # The tools in mise.toml, at the versions used locally
             - name: Set up tools
-              uses: jdx/mise-action@v5
+              uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5
 
             # bunx installs the pinned npm tools into Bun's cache; @asyncapi/cli alone is about
             # 2,700 packages, so keep the cache between runs. The pins are in the scripts.
