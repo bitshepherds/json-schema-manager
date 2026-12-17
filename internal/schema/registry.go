@@ -89,9 +89,7 @@ func NewRegistry(
 	if err != nil {
 		return nil, err
 	}
-	if fa, ok := compiler.(validator.FormatAsserter); ok && cfg.AssertFormat {
-		fa.AssertFormat()
-	}
+	applyAssertFormat(compiler, cfg)
 
 	return &Registry{
 		cache:         make(Cache),
@@ -103,6 +101,13 @@ func NewRegistry(
 		pathResolver:  pathResolver,
 		envProvider:   envProvider,
 	}, nil
+}
+
+// applyAssertFormat makes the compiler assert the format keyword when the registry's config says to.
+func applyAssertFormat(compiler validator.Compiler, cfg *config.Config) {
+	if fa, ok := compiler.(validator.FormatAsserter); ok && cfg.AssertFormat {
+		fa.AssertFormat()
+	}
 }
 
 // initRootDirectory chooses the registry root directory: rd, the --registry flag, when given;

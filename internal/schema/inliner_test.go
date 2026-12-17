@@ -553,9 +553,15 @@ environments:
 // setupCompilingTestRegistry returns a registry which compiles schemas with the real compiler.
 func setupCompilingTestRegistry(t *testing.T) *Registry {
 	t.Helper()
+	return setupCompilingTestRegistryWithConfig(t, testConfigData)
+}
+
+// setupCompilingTestRegistryWithConfig is setupCompilingTestRegistry with the given config file.
+func setupCompilingTestRegistryWithConfig(t *testing.T, configData string) *Registry {
+	t.Helper()
 	regDir := t.TempDir()
 	require.NoError(t, os.WriteFile(
-		filepath.Join(regDir, config.JsmRegistryConfigFile), []byte(testConfigData), 0o600))
+		filepath.Join(regDir, config.JsmRegistryConfigFile), []byte(configData), 0o600))
 	r, err := NewRegistry(regDir, validator.NewSanthoshCompiler(), fsh.NewPathResolver(), fsh.NewEnvProvider())
 	require.NoError(t, err)
 	return r
@@ -706,8 +712,70 @@ func TestInliner_CollapseRefToAnchor(t *testing.T) {
 	assert.Equal(t, "#currency", currency["$ref"])
 }
 
+// eventSchemas returns a shared schema of a time, and an event schema with a time of its own which
+// also refers to it. Both use 2020-12, under which format is only an annotation by default.
+func eventSchemas() schemaMap {
+	return schemaMap{
+		"shared_time_1_0_0": `{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "{{ ID }}",
+  "type": "string",
+  "format": "date-time"
+}`,
+		"shop_event_1_0_0": `{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "{{ ID }}",
+  "type": "object",
+  "properties": {
+    "at": { "type": "string", "format": "date-time" },
+    "until": { "$ref": "{{ JSM %%shared_time_1_0_0%% }}" }
+  }
+}`,
+	}
+}
+
 func TestInliner_Verify(t *testing.T) {
 	t.Parallel()
+
+	t.Run("accepts a fail document invalid only by format when the registry asserts format", func(t *testing.T) {
+		t.Parallel()
+		r := setupCompilingTestRegistryWithConfig(t, "assertFormat: true\n"+testConfigData)
+		createSchemaFiles(t, r, eventSchemas())
+		createTestDocs(t, r, "shop_event_1_0_0", TestDocTypeFail, map[string]string{
+			"not-a-time.json": `{"at": "yesterday"}`,
+		})
+
+		_, err := collapseAndVerify(t, r, "shop_event_1_0_0")
+		require.NoError(t, err)
+	})
+
+	t.Run("accepts a fail document invalid only by the format of an inlined schema when the registry asserts format",
+		func(t *testing.T) {
+			t.Parallel()
+			r := setupCompilingTestRegistryWithConfig(t, "assertFormat: true\n"+testConfigData)
+			createSchemaFiles(t, r, eventSchemas())
+			createTestDocs(t, r, "shop_event_1_0_0", TestDocTypeFail, map[string]string{
+				"not-a-time.json": `{"until": "tomorrow"}`,
+			})
+
+			_, err := collapseAndVerify(t, r, "shop_event_1_0_0")
+			require.NoError(t, err)
+		})
+
+	t.Run(
+		"accepts a pass document with an invalid format when the registry does not assert format",
+		func(t *testing.T) {
+			t.Parallel()
+			r := setupCompilingTestRegistry(t)
+			createSchemaFiles(t, r, eventSchemas())
+			createTestDocs(t, r, "shop_event_1_0_0", TestDocTypePass, map[string]string{
+				"loose-time.json": `{"at": "yesterday", "until": "tomorrow"}`,
+			})
+
+			_, err := collapseAndVerify(t, r, "shop_event_1_0_0")
+			require.NoError(t, err)
+		},
+	)
 
 	t.Run("fails when a test document gives a different result", func(t *testing.T) {
 		t.Parallel()

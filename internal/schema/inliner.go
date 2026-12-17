@@ -202,6 +202,7 @@ func (inl *Inliner) renderDef(k Key) (map[string]any, error) {
 
 // Verify compiles the collapsed form of s on its own, and checks that each of s's pass and fail
 // test documents gives the same result against it as against original, the validator for s.
+// Like the original, the collapsed form follows the registry's assertFormat.
 func (inl *Inliner) Verify(s *Schema, original validator.Validator, collapsed []byte) error {
 	k := s.Key()
 	data, err := jsonschema.UnmarshalJSON(bytes.NewReader(collapsed))
@@ -210,6 +211,7 @@ func (inl *Inliner) Verify(s *Schema, original validator.Validator, collapsed []
 	}
 
 	c := inl.newCompiler()
+	applyAssertFormat(c, inl.registry.config)
 	id := string(s.CanonicalID(inl.envCfg))
 	if err = c.AddSchema(id, data); err != nil {
 		return &CollapsedSchemaError{Key: k, Wrapped: err}
