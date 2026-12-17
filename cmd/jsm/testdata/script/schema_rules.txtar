@@ -32,6 +32,15 @@ cp assert-format.yml format/json-schema-manager-config.yml
 exec jsm validate people_contact_1_0_0 -c
 stdout 'Test summary: 2 runs passed, 0 failed'
 
+# A misplaced schema in a hidden folder is neither found nor refused (#177)
+mkdir format/.drafts
+cp placed/misc/item/1/0/0/misc_order_1_0_0.schema.json format/.drafts/misc_order_1_0_0.schema.json
+exec jsm validate all -c
+stdout 'Test summary: 2 runs passed, 0 failed'
+! stdout 'misc_order'
+exec jsm build-dist production --all
+! stderr 'misc_order'
+
 -- assert-format.yml --
 assertFormat: true
 environments:

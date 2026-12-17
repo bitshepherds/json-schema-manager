@@ -141,6 +141,8 @@ The filename of JSON Schemas within the registry **must** match the directory st
 
 A schema file in any other directory, such as another family's or one which is not a version, stops `jsm validate` and `jsm build-dist` with exit code `2`, naming the directory its filename says it belongs in.
 
+When they search the registry, JSON Schema Manager's commands leave out every folder below the registry root whose name starts with a dot, such as `.git` or `.drafts`. A schema file there is neither found nor refused, so it isn't tested or built.
+
 E.g. this is the path of a schema within a JSON Schema Manager Registry:
 
 ```
