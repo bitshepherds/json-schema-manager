@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/bitshepherds/sheepdog/main/schemas/settings_repo_5_0_0.schema.json",
+  "$schema": "https://raw.githubusercontent.com/bitshepherds/sheepdog/main/schemas/settings_repo_4_0_0.schema.json",
   "repo": "bitshepherds/json-schema-manager",
   "install": "mise install",
   "gate": "make lint && make release-check && make test-race-coverage && make check-models && make check-apis",
