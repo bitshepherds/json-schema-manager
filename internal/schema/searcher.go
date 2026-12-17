@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -104,7 +105,7 @@ func (s *Searcher) Schemas(ctx context.Context) <-chan SearchResult {
 	go func() {
 		defer close(resC)
 
-		err := filepath.Walk(s.searchRoot, s.walkFunc(ctx, resC))
+		err := filepath.WalkDir(s.searchRoot, s.walkFunc(ctx, resC))
 		if err != nil {
 			select {
 			case <-ctx.Done():
@@ -117,17 +118,19 @@ func (s *Searcher) Schemas(ctx context.Context) <-chan SearchResult {
 	return resC
 }
 
-func (s *Searcher) walkFunc(ctx context.Context, resC chan<- SearchResult) filepath.WalkFunc {
-	return func(path string, info os.FileInfo, err error) error {
+// walkFunc needs WalkDir, not Walk: WalkDir asks about a folder before reading it, so a skipped
+// folder is never read.
+func (s *Searcher) walkFunc(ctx context.Context, resC chan<- SearchResult) fs.WalkDirFunc {
+	return func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 
-		if info.IsDir() {
-			return nil
+		if entry.IsDir() {
+			return s.enterDir(path, entry.Name())
 		}
 
-		filename := info.Name()
+		filename := entry.Name()
 		if !strings.HasSuffix(filename, SchemaSuffix) {
 			return nil
 		}
@@ -151,4 +154,13 @@ func (s *Searcher) walkFunc(ctx context.Context, resC chan<- SearchResult) filep
 
 		return nil
 	}
+}
+
+// enterDir says whether to search a folder: nil to search it, or filepath.SkipDir to leave it out.
+// No domain or family name holds a dot, so a hidden folder below the root, such as .git, has no schemas.
+func (s *Searcher) enterDir(path, name string) error {
+	if path != s.searchRoot && strings.HasPrefix(name, ".") {
+		return filepath.SkipDir
+	}
+	return nil
 }
