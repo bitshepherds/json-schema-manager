@@ -27,6 +27,13 @@ stdout 'jsm-deploy/production/'
 exec jsm check-changes production
 stdout 'All changes are valid'
 
+# Git's own files never stop a release check (#177)
+mkdir .git/unreadable
+chmod 000 .git/unreadable
+cp schema.json .git/stray_x_1_0_0.schema.json
+exec jsm check-changes production
+stdout 'All changes are valid'
+
 ! exec jsm build-dist production --all
 stderr 'registry root cannot be the same as the git root'
 stderr 'move the registry into a subdirectory'

@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bitshepherds/json-schema-manager/v2/internal/fsh"
 )
 
 func TestNewSearchScope(t *testing.T) {
@@ -582,4 +584,84 @@ func TestSearcher_Schemas_MisplacedSchema(t *testing.T) {
 			require.ErrorAs(t, err, &target, "a path given on the command line is checked too")
 		})
 	}
+}
+
+// searchAll returns what a search of the whole registry finds, and the errors it gives.
+func searchAll(t *testing.T, r *Registry) ([]Key, []error) {
+	t.Helper()
+	searcher, err := NewSearcher(r, "")
+	require.NoError(t, err)
+	var keys []Key
+	var errs []error
+	for res := range searcher.Schemas(context.Background()) {
+		if res.Err != nil {
+			errs = append(errs, res.Err)
+			continue
+		}
+		keys = append(keys, res.Key)
+	}
+	return keys, errs
+}
+
+// makeUnreadable creates a directory which can't be read until the test ends.
+func makeUnreadable(t *testing.T, dir string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.Chmod(dir, 0o000))
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+}
+
+func TestSearcher_Schemas_HiddenFolders(t *testing.T) {
+	t.Parallel()
+
+	const key = Key("domain_family_1_0_0")
+
+	t.Run("a hidden folder that cannot be read does not stop the search", func(t *testing.T) {
+		t.Parallel()
+		r := setupTestRegistry(t)
+		createSchemaFiles(t, r, schemaMap{key: "{}"})
+		makeUnreadable(t, filepath.Join(r.rootDirectory, ".hidden"))
+		makeUnreadable(t, filepath.Join(r.rootDirectory, "domain", ".hidden"))
+
+		keys, errs := searchAll(t, r)
+		assert.Empty(t, errs)
+		assert.Equal(t, []Key{key}, keys)
+	})
+
+	t.Run("a schema-named file in a hidden folder is not found or refused", func(t *testing.T) {
+		t.Parallel()
+		r := setupTestRegistry(t)
+		createSchemaFiles(t, r, schemaMap{key: "{}"})
+		hidden := filepath.Join(r.rootDirectory, ".git")
+		require.NoError(t, os.MkdirAll(hidden, 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(hidden, "stray_x_1_0_0.schema.json"), []byte("{}"), 0o600))
+
+		keys, errs := searchAll(t, r)
+		assert.Empty(t, errs)
+		assert.Equal(t, []Key{key}, keys)
+	})
+
+	t.Run("a registry whose own root is a hidden folder is searched", func(t *testing.T) {
+		t.Parallel()
+		visible := setupTestRegistry(t)
+		createSchemaFiles(t, visible, schemaMap{key: "{}"})
+		root := filepath.Join(t.TempDir(), ".registry")
+		require.NoError(t, os.Rename(visible.rootDirectory, root))
+		r, err := NewRegistry(root, &mockCompiler{}, fsh.NewPathResolver(), fsh.NewEnvProvider())
+		require.NoError(t, err)
+
+		keys, errs := searchAll(t, r)
+		assert.Empty(t, errs)
+		assert.Equal(t, []Key{key}, keys)
+	})
+
+	t.Run("a folder that is not hidden and cannot be read still fails the search", func(t *testing.T) {
+		t.Parallel()
+		r := setupTestRegistry(t)
+		makeUnreadable(t, filepath.Join(r.rootDirectory, "domain"))
+
+		_, errs := searchAll(t, r)
+		require.Len(t, errs, 1)
+		require.ErrorIs(t, errs[0], os.ErrPermission)
+	})
 }
