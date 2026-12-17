@@ -142,14 +142,17 @@ func TestRenovateRunsWeeklyWithAThreeDayReleaseAge(t *testing.T) {
 	}
 }
 
-// Renovate's default also rebases open PRs outside the schedule, running the whole CI again each time main moves.
+// Renovate's default also rebases open PRs outside the schedule, running the whole CI again each time main moves, so
+// a PR which waits for a person refreshes only in the window. With updateNotScheduled false, Renovate also skips its
+// own merge outside the window, so the updates which merge themselves keep the default.
 func TestRenovateRefreshesOpenPRsOnlyInTheWeeklyWindow(t *testing.T) {
 	t.Parallel()
 	cfg := loadRenovate(t)
 	for _, k := range kinds {
 		for _, updateType := range allUpdateTypes {
 			routine := cfg.resolve(k.update(updateType, false))
-			assert.Equal(t, false, routine["updateNotScheduled"], "%s %s update", k.name, updateType)
+			mergesItself := k.lowRisk && updateType != "major"
+			assert.Equal(t, mergesItself, routine["updateNotScheduled"], "%s %s update", k.name, updateType)
 			assert.Equal(t, []string{"* 0-5 * * 1"}, routine.strings("schedule"), "%s %s update", k.name, updateType)
 
 			// An empty schedule is always open, so updateNotScheduled never holds a security update.
