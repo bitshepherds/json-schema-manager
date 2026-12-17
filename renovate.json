@@ -1,8 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:best-practices"],
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "schedule": ["* 0-5 * * 1"],
+  "updateNotScheduled": false,
   "minimumReleaseAge": "3 days",
   "separateMajorMinor": true,
   "platformAutomerge": false,
@@ -43,10 +46,11 @@
       "groupName": "GitHub Actions"
     },
     {
-      "description": "Low-risk dev tool and Action updates merge themselves once the checks pass",
+      "description": "Low-risk dev tool and Action updates merge themselves once the checks pass, at any time. updateNotScheduled false would hold their merge, not only their refresh, for the weekly window",
       "matchManagers": ["mise", "custom.regex", "github-actions"],
       "matchUpdateTypes": ["patch", "minor", "pin", "digest", "pinDigest"],
-      "automerge": true
+      "automerge": true,
+      "updateNotScheduled": true
     },
     {
       "description": "The go and toolchain directives get a PR of their own, which a person merges",

@@ -142,6 +142,26 @@ func TestRenovateRunsWeeklyWithAThreeDayReleaseAge(t *testing.T) {
 	}
 }
 
+// Renovate's default also rebases open PRs outside the schedule, running the whole CI again each time main moves, so
+// a PR which waits for a person refreshes only in the window. With updateNotScheduled false, Renovate also skips its
+// own merge outside the window, so the updates which merge themselves keep the default.
+func TestRenovateRefreshesOpenPRsOnlyInTheWeeklyWindow(t *testing.T) {
+	t.Parallel()
+	cfg := loadRenovate(t)
+	for _, k := range kinds {
+		for _, updateType := range allUpdateTypes {
+			routine := cfg.resolve(k.update(updateType, false))
+			mergesItself := k.lowRisk && updateType != "major"
+			assert.Equal(t, mergesItself, routine["updateNotScheduled"], "%s %s update", k.name, updateType)
+			assert.Equal(t, []string{"* 0-5 * * 1"}, routine.strings("schedule"), "%s %s update", k.name, updateType)
+
+			// An empty schedule is always open, so updateNotScheduled never holds a security update.
+			fix := cfg.resolve(k.update(updateType, true))
+			assert.Empty(t, fix.strings("schedule"), "%s %s security update", k.name, updateType)
+		}
+	}
+}
+
 func TestRenovateLabelsSecurityUpdates(t *testing.T) {
 	t.Parallel()
 	cfg := loadRenovate(t)
@@ -213,7 +233,7 @@ func TestRenovateKeepsBestPracticesTheDashboardAndGoModTidy(t *testing.T) {
 	t.Parallel()
 	cfg := loadRenovate(t)
 	assert.Equal(t, []any{"config:best-practices"}, cfg.top["extends"])
-	assert.Equal(t, true, cfg.top["dependencyDashboard"])
+	assert.Equal(t, map[string]any{"enabled": true}, cfg.top["dependencyDashboard"])
 	assert.Equal(t, []any{"gomodTidy"}, cfg.top["postUpdateOptions"])
 
 	managers, ok := cfg.top["customManagers"].([]any)
