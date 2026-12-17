@@ -162,3 +162,13 @@ func TestNewRenderSchemaCmd(t *testing.T) {
 		})
 	}
 }
+
+func TestRenderSchemaCollapseFollowsTheRegistrysAssertFormat(t *testing.T) {
+	t.Parallel()
+	r := newStrictFormatRegistry(t)
+
+	out, err := r.jsm("render-schema", strictFormatKey, "--collapse")
+
+	require.NoError(t, err, out)
+	assert.Contains(t, out, `"format": "date-time"`)
+}
