@@ -15,8 +15,8 @@ import (
 // The generators and compiler the guide uses, pinned so the check is repeatable.
 const (
 	json2ts    = "json-schema-to-typescript@16.0.0"
-	quicktype  = "quicktype@26.0.0"
-	typescript = "typescript@7.0.2"
+	quicktype  = "quicktype@26.1.0"
+	typescript = "typescript@7.1.2"
 )
 
 // customer refers to two other schemas, so collapsing it inlines them.
